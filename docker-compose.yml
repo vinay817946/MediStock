@@ -1,0 +1,46 @@
+services:
+  database:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: medistock
+      POSTGRES_USER: medistock
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-medistock_change_me}
+    volumes:
+      - medistock_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U medistock -d medistock"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    environment:
+      DB_URL: jdbc:postgresql://database:5432/medistock
+      DB_USERNAME: medistock
+      DB_PASSWORD: ${DB_PASSWORD:-medistock_change_me}
+      JWT_SECRET: ${JWT_SECRET:-MediStockDockerDevelopmentSecretChangeThisNow2026}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:8080}
+      SERVER_PORT: 8082
+    depends_on:
+      database:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8082/actuator/health | grep UP"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: ""
+    ports:
+      - "8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  medistock_data:
